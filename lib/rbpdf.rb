@@ -8246,6 +8246,17 @@ protected
   #
   def UTF8StringToArray(str)
     if @cache_utf8_string_to_array[str]
+      # On a cache hit the byte-parsing loop is skipped, so @current_font['subsetchars']
+      # would never learn about these codepoints for the current font.  Without this
+      # update a second font that encounters the same string gets an empty glyph subset
+      # and those characters are stripped from the embedded font, rendering as invisible
+      # boxes in the PDF viewer even though the bytes are present in the content stream.
+      if @is_unicode && @current_font['subsetchars']
+        @cache_utf8_string_to_array[str].each do |unichar|
+          @current_font['subsetchars'][unichar] = true
+        end
+        setFontSubBuffer(@current_font['fontkey'], 'subsetchars', @current_font['subsetchars'])
+      end
       # return cached value
       return @cache_utf8_string_to_array[str].dup
     end
