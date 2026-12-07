@@ -5314,8 +5314,10 @@ class RBPDF
       img.format('png')
       if ['rgba', 'srgba', 'graya'].include?(img["%[channels]"].downcase.split.first)
         img.combine_options do |mogrify|
-          mogrify.channel 'matte'
-          mogrify.separate '+matte'
+          # PNG alpha channel Mask
+          # "-channel matte -separate +matte" leaves an alpha channel in the mask
+          # on ImageMagick 7 (e.g. 16-bit RGBA PNG), so use "-alpha extract".
+          mogrify.alpha 'extract'
         end
       else
         return false

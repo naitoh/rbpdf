@@ -109,11 +109,12 @@ class RbpdfTest < Test::Unit::TestCase
   end
 
   images = {
-    'PNG alpha'          => {:file => 'png_test_alpha.png',        :cs => 'DeviceRGB'},
-    'WebP alpha'         => {:file => 'webp_test_alpha.webp',      :cs => 'DeviceRGB'},
-    'GIF alpha'          => {:file => 'logo_rbpdf_8bit_alpha.gif', :cs => 'Indexed'},
+    'PNG alpha'          => {:file => 'png_test_alpha.png',        :bpc => 8},
+    'PNG alpha 16bit'    => {:file => 'png_test_alpha_16bit.png',  :bpc => 16},
+    'WebP alpha'         => {:file => 'webp_test_alpha.webp',      :bpc => 8},
   }
 
+  data(images)
   test "image_alpha_mask DeviceGray test" do |data|
     return unless Object.const_defined?(:Magick) or Object.const_defined?(:MiniMagick)
 
@@ -124,11 +125,21 @@ class RbpdfTest < Test::Unit::TestCase
     tempfile = pdf.send(:image_alpha_mask, img_file)
     assert_not_equal false,      tempfile
 
+    # mask image must be a grayscale PNG without alpha channel
+    File.open(tempfile.path, 'rb') do |f|
+      f.read(16) # signature, IHDR length and type
+      f.read(8)  # w, h
+      assert_equal data[:bpc], f.read(1).unpack('C')[0] # bit depth
+      assert_equal 0,          f.read(1).unpack('C')[0] # color type : Grayscale
+    end
+
     info = pdf.send(:parsepng, tempfile.path)
 
     assert_not_equal 'pngalpha',   info
-    assert_equal      8,           info['bpc']
-    assert_equal     'DeviceGray', info['cs']
+    if data[:bpc] == 8
+      assert_equal      8,           info['bpc']
+      assert_equal     'DeviceGray', info['cs']
+    end
 
     # embed mask image test
     imgmask = pdf.image(tempfile.path, 10, 10, 100, '', 'PNG', '', '', false, 300, '', true, false)
@@ -137,6 +148,7 @@ class RbpdfTest < Test::Unit::TestCase
 
   images = {
     'PNG alpha'          => {:file => 'png_test_alpha.png',        :info => true},
+    'PNG alpha 16bit'    => {:file => 'png_test_alpha_16bit.png',  :info => true},
     'GIF alpha'          => {:file => 'gif_test_alpha.gif',        :info => true},
     'WebP alpha'         => {:file => 'webp_test_alpha.webp',      :info => true},
     #'PNG alpha Error'    => {:file => 'png_test_alpha.png',        :info => false, :png_alpha_error => true}, # no use
@@ -157,6 +169,7 @@ class RbpdfTest < Test::Unit::TestCase
   images = {
     'PNG'                => {:file => 'logo_rbpdf_8bit.png',       :info => 1,    :use_magick => false},
     'PNG alpha'          => {:file => 'png_test_alpha.png',        :info => true, :use_magick => true},
+    'PNG alpha 16bit'    => {:file => 'png_test_alpha_16bit.png',  :info => true, :use_magick => true},
     #'PNG alpha Error'    => {:file => 'png_test_alpha.png',        :info => 1,    :use_magick => true, :png_alpha_error => true}, # no use
     'WebP'               => {:file => 'logo_rbpdf_8bit.webp',      :info => 1,    :use_magick => true},
     'WebP alpha'         => {:file => 'webp_test_alpha.webp',      :info => true, :use_magick => true},
